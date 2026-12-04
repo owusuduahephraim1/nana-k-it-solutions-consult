@@ -10,10 +10,27 @@ export async function getSession() {
   return result?.data || null;
 }
 export async function getBearerToken() {
-  const result = await authClient.token();
-  const token = result?.data?.token;
-  if (!token) throw new Error(result?.error?.message || 'Could not create an authenticated session token.');
-  return token;
+  const sessionResult = await authClient.getSession();
+  const sessionToken =
+    sessionResult?.data?.session?.access_token ||
+    sessionResult?.data?.session?.accessToken ||
+    sessionResult?.data?.session?.token;
+
+  if (sessionToken) return sessionToken;
+
+  if (typeof authClient.token === 'function') {
+    const result = await authClient.token();
+    const token =
+      result?.data?.token ||
+      result?.data?.access_token ||
+      result?.data?.accessToken ||
+      (typeof result?.data === 'string' ? result.data : '');
+
+    if (token) return token;
+    if (result?.error?.message) throw new Error(result.error.message);
+  }
+
+  throw new Error('Your sign-in session is active, but its API access token is unavailable. Please sign out and sign in again.');
 }
 export async function api(path, options={}) {
   const token = await getBearerToken();
